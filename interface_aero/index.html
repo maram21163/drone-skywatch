@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AERO — Multi-Window Drone Center</title>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+
+<!-- App styles -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== LOGIN SCREEN ===== -->
+<div id="login-screen">
+  <div class="login-box">
+    <div style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:#00cfff;letter-spacing:6px;margin-bottom:6px;">AERO</div>
+    <div style="font-size:10px;color:#3d5a7a;letter-spacing:3px;margin-bottom:24px;">DRONE CONTROL CENTER</div>
+    <input id="username" type="text" placeholder="Identifiant"
+      style="display:block;margin:10px auto;padding:10px 14px;width:230px;
+             background:#05090f;border:1px solid #1a2e4a;border-radius:6px;
+             color:#c0d4ee;font-family:'Space Mono',monospace;font-size:12px;
+             outline:none;letter-spacing:1px;">
+    <input id="password" type="password" placeholder="Mot de passe"
+      style="display:block;margin:10px auto;padding:10px 14px;width:230px;
+             background:#05090f;border:1px solid #1a2e4a;border-radius:6px;
+             color:#c0d4ee;font-family:'Space Mono',monospace;font-size:12px;
+             outline:none;letter-spacing:1px;">
+    <button onclick="login()"
+      style="margin-top:14px;padding:10px 36px;
+             background:rgba(0,207,255,0.08);border:1px solid #00cfff;
+             border-radius:6px;color:#00cfff;font-family:'Space Mono',monospace;
+             font-size:11px;letter-spacing:3px;cursor:pointer;
+             transition:all 0.2s;"
+      onmouseover="this.style.background='rgba(0,207,255,0.18)'"
+      onmouseout="this.style.background='rgba(0,207,255,0.08)'">
+      ENTRER
+    </button>
+    <div id="error" style="color:#ff3d5a;font-size:11px;margin-top:12px;letter-spacing:1px;min-height:16px;"></div>
+  </div>
+</div>
+
+<!-- ===== TASKBAR ===== -->
+<div id="taskbar">
+  <div class="taskbar-logo">
+    <div class="logo-pulse"></div>
+    AERO
+  </div>
+  <div class="sep"></div>
+  <button class="tb-btn active" id="tb-camera"  onclick="toggleWin('win-camera')">📷 CAMÉRA &amp; CONTRÔLES</button>
+  <button class="tb-btn active" id="tb-history" onclick="toggleWin('win-history')">📋 HISTORIQUE</button>
+  <button class="tb-btn active" id="tb-map"     onclick="toggleWin('win-map')">🗺 CARTE &amp; TÉLÉMÉTRIE</button>
+  <button class="tb-btn active" id="tb-sensor"  onclick="toggleWin('win-sensor')">🌡 DHT22</button>
+  <div class="tb-right">
+    <div class="status"><div class="sdot"></div>CONNECTÉ</div>
+    <div class="sep"></div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<!-- ===== DESKTOP ===== -->
+<div id="desktop">
+
+  <!-- ── FENÊTRE 1 : Caméra & Contrôles ── -->
+  <div class="win focused" id="win-camera" style="left:20px;top:20px;width:420px;height:520px;z-index:10">
+    <div class="win-header" data-win="win-camera">
+      <div class="win-dots">
+        <div class="win-dot dot-close" onclick="closeWin('win-camera')"></div>
+        <div class="win-dot dot-min"   onclick="minWin('win-camera','tb-camera')"></div>
+        <div class="win-dot dot-max"   onclick="maxWin('win-camera')"></div>
+      </div>
+      <span class="win-icon">📷</span>
+      <span class="win-title">CAMÉRA &amp; CONTRÔLES</span>
+    </div>
+
+    <div class="win-body">
+      <!-- Flux caméra -->
+      <div class="cam-view">
+        <img id="esp-stream" src="http://ADRESSE_ESP32:81/stream"
+             style="width:100%;height:100%;object-fit:cover;display:block;">
+        <div class="cam-overlay">
+          <div class="cam-hud">
+            <div class="rec-badge"><div class="rec-dot"></div>REC</div>
+            <div class="cam-ts" id="vid-ts">00:00:00</div>
+          </div>
+          <div class="reticle r-tl"></div>
+          <div class="reticle r-tr"></div>
+          <div class="reticle r-bl"></div>
+          <div class="reticle r-br"></div>
+        </div>
+      </div>
+
+      <!-- Panneau de contrôle -->
+      <div class="cam-controls">
+        <div class="dpad-row">
+          <!-- D-Pad directionnel -->
+          <div>
+            <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:6px;">NAVIGATION</div>
+            <div class="dpad-grid">
+              <div></div>
+              <div class="dp" id="dp-f" title="Avancer (↑)">▲</div>
+              <div></div>
+              <div class="dp" id="dp-l" title="Gauche (←)">◀</div>
+              <div class="dp center">✛</div>
+              <div class="dp" id="dp-r" title="Droite (→)">▶</div>
+              <div></div>
+              <div class="dp" id="dp-b" title="Reculer (↓)">▼</div>
+              <div></div>
+            </div>
+          </div>
+          <!-- Altitude -->
+          <div class="alt-col">
+            <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:6px;">ALTITUDE</div>
+            <button class="alt-btn" id="dp-u">⬆ +ALT</button>
+            <button class="alt-btn" id="dp-d">⬇ −ALT</button>
+          </div>
+        </div>
+        <!-- Boutons rapides -->
+        <div class="quick-btns">
+          <button class="qb"   onclick="clearPath()">🗑 TRAJET</button>
+          <button class="qb"   onclick="centerDrone()">⊙ CENTER</button>
+          <button class="qb"   onclick="toggleRec()">⏺ REC</button>
+          <button class="qb e" onclick="emergency()">⚠ STOP</button>
+        </div>
+      </div>
+    </div>
+    <div class="resize-handle" data-win="win-camera"></div>
+  </div>
+
+  <!-- ── FENÊTRE 2 : Historique de trajet ── -->
+  <div class="win" id="win-history" style="left:460px;top:20px;width:380px;height:480px;z-index:9">
+    <div class="win-header" data-win="win-history">
+      <div class="win-dots">
+        <div class="win-dot dot-close" onclick="closeWin('win-history')"></div>
+        <div class="win-dot dot-min"   onclick="minWin('win-history','tb-history')"></div>
+        <div class="win-dot dot-max"   onclick="maxWin('win-history')"></div>
+      </div>
+      <span class="win-icon">📋</span>
+      <span class="win-title">HISTORIQUE DE TRAJET</span>
+    </div>
+
+    <div class="win-body">
+      <div class="hist-toolbar">
+        <input class="hist-search" type="text" id="hist-filter"
+               placeholder="Filtrer par coordonnées..."
+               oninput="filterHistory()">
+        <button class="hist-clear" onclick="clearHistory()">✕ VIDER</button>
+      </div>
+      <div class="hist-stats">
+        <div class="hstat"><div class="hstat-val" id="hs-pts">0</div><div class="hstat-lbl">POINTS</div></div>
+        <div class="hstat"><div class="hstat-val" id="hs-dist">0m</div><div class="hstat-lbl">DISTANCE</div></div>
+        <div class="hstat"><div class="hstat-val" id="hs-dur">0s</div><div class="hstat-lbl">DURÉE</div></div>
+      </div>
+      <div class="hist-list" id="hist-list"></div>
+    </div>
+    <div class="resize-handle" data-win="win-history"></div>
+  </div>
+
+  <!-- ── FENÊTRE 3 : Carte & Télémétrie ── -->
+  <div class="win" id="win-map" style="left:20px;top:360px;width:820px;height:400px;z-index:8">
+    <div class="win-header" data-win="win-map">
+      <div class="win-dots">
+        <div class="win-dot dot-close" onclick="closeWin('win-map')"></div>
+        <div class="win-dot dot-min"   onclick="minWin('win-map','tb-map')"></div>
+        <div class="win-dot dot-max"   onclick="maxWin('win-map')"></div>
+      </div>
+      <span class="win-icon">🗺</span>
+      <span class="win-title">CARTE &amp; TÉLÉMÉTRIE</span>
+    </div>
+
+    <div class="win-body">
+      <!-- Carte -->
+      <div class="map-container">
+        <div id="map"></div>
+        <div class="map-chip mc-tl">MODE : <span>MANUEL</span></div>
+        <div class="map-chip mc-tr" id="coord-chip">36.8065° N · 10.1815° E</div>
+      </div>
+
+      <!-- Télémétrie GPS -->
+      <div class="telem-panel">
+
+        <!-- Altitude -->
+        <div class="tc" id="tc-alt">
+          <div class="tc-lbl">ALTITUDE</div>
+          <div style="display:flex;align-items:baseline;gap:4px;">
+            <div class="tc-val" id="t-alt">--</div>
+            <div class="tc-unit">m</div>
+          </div>
+          <div class="tc-bar"><div class="tc-fill" id="tb-alt" style="width:0%"></div></div>
+        </div>
+
+        <!-- Mini métriques GPS -->
+        <div class="mini2">
+          <div class="mc2"><div class="mc2-lbl">VITESSE</div><div class="mc2-val" id="t-speed">-- m/s</div></div>
+          <div class="mc2"><div class="mc2-lbl">DIST</div><div class="mc2-val" id="t-dist">-- m</div></div>
+          <div class="mc2"><div class="mc2-lbl">SATS</div><div class="mc2-val" id="t-sats">--</div></div>
+        </div>
+
+        
+
+      </div>
+    </div>
+    <div class="resize-handle" data-win="win-map"></div>
+  </div>
+
+  <!-- ── FENÊTRE 4 : Capteur DHT22 ── -->
+  <div class="win" id="win-sensor" style="left:860px;top:20px;width:260px;height:340px;z-index:9">
+    <div class="win-header" data-win="win-sensor">
+      <div class="win-dots">
+        <div class="win-dot dot-close" onclick="closeWin('win-sensor')"></div>
+        <div class="win-dot dot-min"   onclick="minWin('win-sensor','tb-sensor')"></div>
+        <div class="win-dot dot-max"   onclick="maxWin('win-sensor')"></div>
+      </div>
+      <span class="win-icon">🌡</span>
+      <span class="win-title">CAPTEUR DHT22</span>
+    </div>
+
+    <div class="win-body sensor-win-body">
+
+      <!-- Température -->
+      <div class="sensor-card" id="sc-temp">
+        <div class="sensor-card-top">
+          <div class="sensor-card-lbl">TEMPÉRATURE</div>
+          <div class="sensor-icon-wrap" id="thermo-icon">
+            <svg viewBox="0 0 40 80" width="40" height="80" xmlns="http://www.w3.org/2000/svg">
+              <rect x="15" y="5" width="10" height="45" rx="5" fill="var(--border2)"/>
+              <rect x="17" y="7" id="thermo-fill" width="6" height="40" rx="3"
+                    fill="var(--ok)" style="transform-origin:bottom center;transform:scaleY(0.3);transition:all 0.8s ease"/>
+              <circle cx="20" cy="62" r="11" fill="var(--ok)" id="thermo-bulb"/>
+              <circle cx="20" cy="62" r="7"  fill="var(--surface2)"/>
+              <circle cx="20" cy="62" r="5"  fill="var(--ok)" id="thermo-bulb2"/>
+            </svg>
+          </div>
+        </div>
+        <div class="sensor-big-val">
+          <span id="t-temp">--</span>
+          <span class="sensor-big-unit">°C</span>
+        </div>
+        <div class="sensor-status" id="temp-status">--</div>
+        <div class="tc-bar" style="margin-top:8px">
+          <div class="tc-fill" id="tb-temp" style="width:0%;background:var(--ok);transition:width 0.8s ease"></div>
+        </div>
+        <div class="sensor-range">
+          <span>0°C</span><span>50°C</span>
+        </div>
+      </div>
+
+      <!-- Humidité -->
+      <div class="sensor-card" id="sc-hum">
+        <div class="sensor-card-top">
+          <div class="sensor-card-lbl">HUMIDITÉ</div>
+          <div class="sensor-icon-wrap">
+            <svg viewBox="0 0 40 60" width="40" height="60" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <clipPath id="drop-clip">
+                  <path d="M20 5 Q35 25 35 38 A15 15 0 0 1 5 38 Q5 25 20 5Z"/>
+                </clipPath>
+              </defs>
+              <path d="M20 5 Q35 25 35 38 A15 15 0 0 1 5 38 Q5 25 20 5Z"
+                    fill="var(--border2)" stroke="var(--border2)" stroke-width="1"/>
+              <rect x="5" y="5" width="30" id="drop-fill" height="48"
+                    fill="var(--accent)" clip-path="url(#drop-clip)"
+                    style="transform-origin:bottom center;transform:scaleY(0.3);transition:all 0.8s ease"/>
+            </svg>
+          </div>
+        </div>
+        <div class="sensor-big-val">
+          <span id="t-hum">--</span>
+          <span class="sensor-big-unit">%</span>
+        </div>
+        <div class="sensor-status" id="hum-status">--</div>
+        <div class="tc-bar" style="margin-top:8px">
+          <div class="tc-fill" id="tb-hum" style="width:0%;background:var(--accent);transition:width 0.8s ease"></div>
+        </div>
+        <div class="sensor-range">
+          <span>0%</span><span>100%</span>
+        </div>
+      </div>
+
+    </div>
+    <div class="resize-handle" data-win="win-sensor"></div>
+  </div>
+
+</div><!-- /desktop -->
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<!-- App logic -->
+<script src="script.js"></script>
+
+</body>
+</html>
